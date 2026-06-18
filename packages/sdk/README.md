@@ -492,7 +492,7 @@ bun test
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature-name`
 3. Make your changes with tests
-4. Run `bun run lint` and `bun run typecheck`
+4. Run `bun run lint` and `bun run type-check`
 5. Submit a pull request
 
 ## Support
