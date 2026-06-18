@@ -5,6 +5,12 @@ All notable changes to the Altitrace SDK will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- feat(sdk): pass through state and block overrides on the direct `traceCall` method.
+
 ## [1.0.0] - 2024-01-XX
 
 ### Added

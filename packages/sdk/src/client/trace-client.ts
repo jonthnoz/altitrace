@@ -179,7 +179,7 @@ export class TraceClient {
       tracerConfig: config || DEFAULT_TRACERS,
     }
 
-    const response = await this.executeRequest<TracerManyResponse>(
+    const response = await this.executeRequest<TracerResponse[]>(
       'post',
       '/trace/call-many',
       request,
@@ -478,13 +478,19 @@ class TraceTransactionBuilderImpl implements TraceTransactionBuilder {
       this.options,
     )
 
-    // If receipt is requested and viem client is available, fetch it
+    // If receipt is requested and viem client is available, fetch it.
+    // The viem-shaped TransactionReceiptData lands on `enhancedReceipt`
+    // (typed for that shape). The API-shaped `receipt` field stays for the
+    // raw API response — this avoids overloading one field with two runtime
+    // shapes and keeps `isSuccess()`/`getTotalGasUsed()` reading API-shape
+    // values as their type contract advertises.
     if (this.includeReceipt && this.client.getViemClient()) {
       try {
-        const receipt = await this.fetchTransactionReceipt()
-        // Add receipt data to the extended response
-        ;(traceResult as any).receipt = receipt
-      } catch (_error) {}
+        traceResult.enhancedReceipt = await this.fetchTransactionReceipt()
+      } catch (error) {
+        traceResult.receiptError =
+          error instanceof Error ? error.message : String(error)
+      }
     }
 
     return traceResult

@@ -13,12 +13,14 @@ import type {
   ApiResponse,
   BatchSimulationConfig,
   BatchSimulationResult,
+  BlockOverrides,
   BlockTag,
   ExtendedAccessListResponse,
   ExtendedSimulationResult,
   ExtendedTracerResponse,
   SimulationRequest,
   SimulationRequestBuilder,
+  StateOverride,
   TraceRequestBuilder,
   TransactionCall,
 } from '@sdk/types'
@@ -28,11 +30,22 @@ import type {
   PrestateTracerConfig,
   StateContext,
   StructLoggerConfig,
+  TraceConfig,
   TracerManyResponse,
 } from '@sdk/types/trace'
 import { AccessListClient } from './access-list-client'
 import { SimulationClient } from './simulation-client'
 import { TraceClient } from './trace-client'
+
+interface HealthStatus {
+  cache: {
+    latency_ms: number
+    status: string
+  }
+  status: string
+  uptime: number
+  version: string
+}
 
 /**
  * Main Altitrace SDK client for interacting with the HyperEVM simulation and trace APIs.
@@ -45,7 +58,7 @@ export class AltitraceClient {
   private simulationClient: SimulationClient
   private traceClient: TraceClient
   private accessListClient: AccessListClient
-  private viemClient?: any // Optional viem client for blockchain data access
+  private viemClient?: unknown
 
   constructor(config: AltitraceClientConfig = {}) {
     this.httpClient = new HttpClient(config)
@@ -166,8 +179,10 @@ export class AltitraceClient {
   /**
    * Check API health status.
    */
-  async healthCheck(): Promise<any> {
-    const response = await this.httpClient.get('/status/healthcheck')
+  async healthCheck(): Promise<HealthStatus> {
+    const response = await this.httpClient.get<HealthStatus>(
+      '/status/healthcheck',
+    )
 
     if (!response.success || !response.data) {
       throw new AltitraceApiError(
@@ -182,8 +197,8 @@ export class AltitraceClient {
   /**
    * Check API health status (legacy method).
    */
-  async health(): Promise<ApiResponse<any>> {
-    return this.httpClient.get('/status/healthcheck')
+  async health(): Promise<ApiResponse<HealthStatus>> {
+    return this.httpClient.get<HealthStatus>('/status/healthcheck')
   }
 
   /**
@@ -213,17 +228,23 @@ export class AltitraceClient {
     call: TransactionCall,
     options?: {
       block?: string | number
+      stateOverrides?: Record<string, StateOverride>
+      blockOverrides?: BlockOverrides
       callTracer?: boolean
       prestateTracer?: boolean
       structLogger?: boolean
       fourByteTracer?: boolean
     },
   ): Promise<ExtendedTracerResponse> {
-    const block = options?.block ? String(options.block) : 'latest'
+    const block = normalizeTraceBlock(options?.block)
     return this.traceClient.traceCall(
       call,
       block,
       this.buildTraceConfig(options),
+      {
+        stateOverrides: options?.stateOverrides,
+        blockOverrides: options?.blockOverrides,
+      },
     )
   }
 
@@ -256,40 +277,46 @@ export class AltitraceClient {
     prestateTracer?: PrestateTracerConfig | boolean | undefined
     structLogger?: StructLoggerConfig | boolean | undefined
     fourByteTracer?: boolean | undefined
-  }) {
+  }): TraceConfig | undefined {
     if (!options) return undefined
 
-    const config: any = {}
+    const config: Partial<TraceConfig> = {}
 
-    if (options.callTracer) {
+    if (options.callTracer !== undefined) {
       config.callTracer =
-        typeof options.callTracer === 'boolean'
-          ? { onlyTopCall: false, withLogs: true }
-          : options.callTracer
+        options.callTracer === false
+          ? null
+          : options.callTracer === true
+            ? { onlyTopCall: false, withLogs: true }
+            : options.callTracer
     }
-    if (options.prestateTracer) {
+    if (options.prestateTracer !== undefined) {
       config.prestateTracer =
-        typeof options.prestateTracer === 'boolean'
-          ? { diffMode: true, disableCode: false, disableStorage: false }
-          : options.prestateTracer
+        options.prestateTracer === false
+          ? null
+          : options.prestateTracer === true
+            ? { diffMode: true, disableCode: false, disableStorage: false }
+            : options.prestateTracer
     }
-    if (options.structLogger) {
+    if (options.structLogger !== undefined) {
       config.structLogger =
-        typeof options.structLogger === 'boolean'
-          ? {
-              cleanStructLogs: true,
-              disableMemory: true,
-              disableReturnData: false,
-              disableStack: false,
-              disableStorage: false,
-            }
-          : options.structLogger
+        options.structLogger === false
+          ? null
+          : options.structLogger === true
+            ? {
+                cleanStructLogs: true,
+                disableMemory: true,
+                disableReturnData: false,
+                disableStack: false,
+                disableStorage: false,
+              }
+            : options.structLogger
     }
-    if (options.fourByteTracer) {
-      config['4byteTracer'] = true
+    if (options.fourByteTracer !== undefined) {
+      config['4byteTracer'] = options.fourByteTracer
     }
 
-    return Object.keys(config).length > 0 ? config : undefined
+    return Object.keys(config).length > 0 ? (config as TraceConfig) : undefined
   }
 
   /**
@@ -322,4 +349,10 @@ export class AltitraceClient {
   get accessLists(): AccessListClient {
     return this.accessListClient
   }
+}
+
+function normalizeTraceBlock(block: string | number | undefined): string {
+  if (block === undefined) return 'latest'
+  if (typeof block === 'number') return `0x${block.toString(16)}`
+  return block
 }

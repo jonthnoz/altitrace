@@ -44,6 +44,7 @@ export type {
 } from './simulation'
 export type { AccountState, StateOverride } from './state'
 export type {
+  Bundle,
   CallFrame,
   CallTraceResponse,
   CallTracerConfig,
@@ -55,6 +56,7 @@ export type {
   PrestateDiffMode,
   PrestateTraceResponse,
   PrestateTracerConfig,
+  StateContext,
   StorageSlot,
   StructLog,
   StructLoggerConfig,
@@ -64,11 +66,14 @@ export type {
   TraceConfig,
   TraceExecutionOptions,
   TraceRequestBuilder,
+  TracerManyResponse,
   TracerResponse,
   Tracers,
   TraceTransactionBuilder,
   TraceTransactionRequest,
+  TransactionReceiptData,
   TransactionReceiptInfo,
+  TxIndex,
 } from './trace'
 export type {
   AssetChange,

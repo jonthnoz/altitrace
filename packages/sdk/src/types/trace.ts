@@ -16,7 +16,7 @@ export type TraceTransactionRequest =
 export type TraceCallRequest = components['schemas']['TraceCallRequest']
 export type TraceCallManyRequest = components['schemas']['TraceCallManyRequest']
 export type TracerResponse = components['schemas']['TracerResponse']
-export type TracerManyResponse = TracerResponse[]
+export type TracerManyResponse = ExtendedTracerResponse[]
 export type TraceConfig = components['schemas']['TraceConfig']
 export type Tracers = components['schemas']['Tracers']
 export type StorageSlot = components['schemas']['StorageSlot']
@@ -81,6 +81,9 @@ export interface ExtendedTracerResponse extends TracerResponse {
 
   /** Optional enhanced receipt data with block information (when using withReceipt) */
   enhancedReceipt?: TransactionReceiptData
+
+  /** Error message when viem receipt fetch fails (only set when withReceipt was used) */
+  receiptError?: string
 }
 
 // Transaction receipt data interface (viem-compatible)

@@ -69,7 +69,7 @@ export class SimulationClient {
     ValidationUtils.validateMinArrayLength(config.simulations, 1)
     ValidationUtils.validateRequired(config.simulations, 'simulations')
 
-    const startTime = Date.now()
+    const startTime = performance.now()
 
     if (config.maxConcurrency && config.maxConcurrency > 1) {
       // Execute in parallel with concurrency limit
@@ -290,7 +290,7 @@ export class SimulationClient {
     failureCount: number,
     startTime: number,
   ): BatchSimulationResult {
-    const totalExecutionTime = Date.now() - startTime
+    const totalExecutionTime = Math.round(performance.now() - startTime)
     const batchStatus =
       failureCount === 0 ? 'success' : successCount === 0 ? 'failed' : 'partial'
 
