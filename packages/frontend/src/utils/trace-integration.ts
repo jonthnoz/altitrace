@@ -43,6 +43,7 @@ export interface EnhancedTraceResult {
   assetChanges?: any[]
   /** Transaction receipt if available */
   receipt?: {
+    transactionHash: string
     blockNumber: bigint
     blockHash: string
     transactionIndex: number
@@ -1283,7 +1284,20 @@ export async function executeTransactionTrace(
         disableReturnData: false, // Keep return data enabled
       })
       .with4ByteTracer()
+      // Fetch the viem-shape receipt (blockNumber, blockHash, gas data, …) so
+      // the downstream EnhancedTraceResult.receipt block populates with real
+      // values instead of staying undefined. The trace API response only
+      // carries API-shape receipt fields (no blockNumber/blockHash etc.),
+      // so without this the converter at the bottom of this function has
+      // no source for the viem-shape fields it produces.
+      .withReceipt()
       .execute()
+
+    if (traceResult.receiptError) {
+      console.warn(
+        `⚠️ [Transaction Trace] viem receipt fetch failed for ${txHash}: ${traceResult.receiptError}`,
+      )
+    }
 
     // Extract basic information from trace
     const rootCall = traceResult.callTracer?.rootCall
@@ -1332,26 +1346,21 @@ export async function executeTransactionTrace(
       type: 'trace',
       isTraceResult: true,
       assetChanges: assetChanges || [],
-      receipt: traceResult.receipt
+      // viem-shape receipt data is on `enhancedReceipt` after withReceipt();
+      // the SDK no longer overloads `receipt` with the viem shape. Fields
+      // are already typed as bigint/string — no `as any` casts needed.
+      receipt: traceResult.enhancedReceipt
         ? {
-            blockNumber: BigInt((traceResult.receipt as any).blockNumber || 0),
-            blockHash: (traceResult.receipt as any).blockHash || '',
-            transactionIndex:
-              (traceResult.receipt as any).transactionIndex || 0,
-            effectiveGasPrice: BigInt(
-              (traceResult.receipt as any).effectiveGasPrice || 0,
-            ),
+            transactionHash: traceResult.enhancedReceipt.transactionHash,
+            blockNumber: traceResult.enhancedReceipt.blockNumber,
+            blockHash: traceResult.enhancedReceipt.blockHash,
+            transactionIndex: traceResult.enhancedReceipt.transactionIndex,
+            effectiveGasPrice: traceResult.enhancedReceipt.effectiveGasPrice,
             contractAddress:
-              (traceResult.receipt as any).contractAddress || undefined,
-            blockGasUsed: (traceResult.receipt as any).blockGasUsed
-              ? BigInt((traceResult.receipt as any).blockGasUsed)
-              : undefined,
-            blockGasLimit: (traceResult.receipt as any).blockGasLimit
-              ? BigInt((traceResult.receipt as any).blockGasLimit)
-              : undefined,
-            baseFeePerGas: (traceResult.receipt as any).baseFeePerGas
-              ? BigInt((traceResult.receipt as any).baseFeePerGas)
-              : undefined,
+              traceResult.enhancedReceipt.contractAddress || undefined,
+            blockGasUsed: traceResult.enhancedReceipt.blockGasUsed,
+            blockGasLimit: traceResult.enhancedReceipt.blockGasLimit,
+            baseFeePerGas: traceResult.enhancedReceipt.baseFeePerGas,
           }
         : undefined,
       // Contract data will be populated via background fetching

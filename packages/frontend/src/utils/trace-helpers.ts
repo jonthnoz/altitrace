@@ -7,6 +7,7 @@ import type {
   LogEntry,
   StructLog,
   CallFrame,
+  TransactionReceiptData,
 } from '@altitrace/sdk/types'
 
 /**
@@ -33,6 +34,10 @@ export interface ExtendedTracerResponse extends TracerResponse {
   getAccessedStorageSlots(): Array<{ address: string; slot: string }>
   /** Get function signatures that were called (from 4byte tracer) */
   getFunctionSignatures(): string[]
+  /** Optional viem-shape receipt enrichment (set by withReceipt() in the SDK builder path) */
+  enhancedReceipt?: TransactionReceiptData
+  /** Error message when viem receipt fetch fails (only set when withReceipt was used) */
+  receiptError?: string
 }
 
 /**
@@ -44,8 +49,13 @@ export function extendTracerResponse(
 ): ExtendedTracerResponse {
   const extended = response as ExtendedTracerResponse
 
-  // Add helper methods
+  // Add helper methods. Read viem-shape data (post-`withReceipt()`) from
+  // `enhancedReceipt` first; fall back to API-shape `receipt` only when
+  // populated by the raw API response. Mirrors the SDK helper's contract.
   extended.isSuccess = () => {
+    if (extended.enhancedReceipt) {
+      return extended.enhancedReceipt.status === 'success'
+    }
     if (response.receipt) {
       return response.receipt.status
     }
@@ -61,6 +71,9 @@ export function extendTracerResponse(
   extended.isFailed = () => !extended.isSuccess()
 
   extended.getTotalGasUsed = () => {
+    if (extended.enhancedReceipt) {
+      return extended.enhancedReceipt.gasUsed
+    }
     if (response.receipt) {
       return BigInt(response.receipt.gasUsed)
     }
